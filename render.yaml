@@ -1,0 +1,43 @@
+# Render deployment blueprint.
+#
+# Importing this repo on Render reads this file and sets everything up, so
+# there is nothing to configure by hand except the password.
+#
+# Two things here are load-bearing and should not be "tidied away":
+#
+#   * the disk. Render replaces the filesystem on every deploy. Without a
+#     mounted disk the recorded price history is wiped each time you push,
+#     and the signal engine sits at "collecting data" forever.
+#
+#   * healthCheckPath pointing at /healthz. Everything else returns 401 to an
+#     unauthenticated request, and Render reads a 401 as unhealthy and
+#     restarts the service in a loop.
+
+services:
+  - type: web
+    name: trading-dashboard
+    runtime: python
+    plan: starter            # 0.5 CPU / 512MB, ~$7/mo. Free tier CANNOT be
+                             # used: it sleeps after 15 minutes idle, which
+                             # kills the price recorder, and allows no disk.
+    region: frankfurt        # nearest to the UK that Render offers
+    buildCommand: pip install -r requirements.txt
+    startCommand: python dashboard.py
+    healthCheckPath: /healthz
+    autoDeployTrigger: commit
+
+    envVars:
+      # Set this in the Render dashboard, NOT here. `sync: false` means
+      # Render prompts for it and keeps it out of the repo.
+      - key: DASHBOARD_PASSWORD
+        sync: false
+      # Must match the disk mountPath below.
+      - key: DASHBOARD_DATA_DIR
+        value: /var/data
+      - key: PYTHON_VERSION
+        value: "3.13"
+
+    disk:
+      name: trading-data
+      mountPath: /var/data
+      sizeGB: 1              # ~$0.25/mo. Years of 15-minute observations.

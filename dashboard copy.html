@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F1F3F5" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#11161C" media="(prefers-color-scheme:dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Trading">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23131820'/%3E%3Cpath d='M12 44 L26 30 L36 38 L52 20' fill='none' stroke='%232F7D72' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<title>Trading Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:wght@400;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  --paper:#F1F3F5; --surface:#FBFCFD; --surface-2:#E8ECEF; --surface-3:#DDE3E8;
+  --ink:#131820; --ink-2:#3D4956; --ink-3:#697787;
+  --rule:#D4DBE1; --rule-2:#BFC9D2;
+  --accent:#1D5C6B; --accent-soft:#DCEAED;
+  --up:#2F6B45; --up-soft:#DEEBE2;
+  --down:#A8322C; --down-soft:#F3E1DF;
+  --warn:#8A5A11; --warn-soft:#F5E9D4;
+  --f-display:"Spectral",Georgia,serif;
+  --f-body:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --paper:#0E1216; --surface:#161C22; --surface-2:#1E262E; --surface-3:#28323B;
+    --ink:#DFE5EA; --ink-2:#B3BEC9; --ink-3:#8493A1;
+    --rule:#2A333C; --rule-2:#3A454F;
+    --accent:#5CA9BC; --accent-soft:#17323A;
+    --up:#6FBF8E; --up-soft:#17301F;
+    --down:#E0766F; --down-soft:#3A1F1D;
+    --warn:#D9A250; --warn-soft:#382C15;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:0 22px 80px}
+.mono,.n{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+
+/* header */
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;padding:30px 0 16px;border-bottom:2px solid var(--ink);margin-bottom:22px}
+h1{font-family:var(--f-display);font-weight:700;font-size:30px;letter-spacing:-.015em;margin:0;line-height:1.1}
+.badge{display:inline-block;font-family:var(--f-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;background:var(--warn-soft);color:var(--warn);padding:3px 8px;border-radius:2px;vertical-align:5px;margin-left:10px;font-weight:600}
+.status{font-family:var(--f-mono);font-size:11.5px;letter-spacing:.06em;color:var(--ink-3);text-align:right}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--up);margin-right:6px;vertical-align:1px}
+.dot.bad{background:var(--down)}
+
+/* stat row */
+/* The 1px rules come from a ring on each tile rather than a background on the
+   grid, so a half-empty last row doesn't leave a coloured block hanging. */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:1px;margin-bottom:26px}
+.stat{background:var(--surface);padding:15px 17px;box-shadow:0 0 0 1px var(--rule)}
+.stat .k{font-family:var(--f-mono);font-size:10px;letter-spacing:.11em;text-transform:uppercase;color:var(--ink-3);margin-bottom:5px}
+.stat .v{font-family:var(--f-mono);font-variant-numeric:tabular-nums;font-size:23px;font-weight:500;letter-spacing:-.02em;line-height:1.15}
+.stat .s{font-size:12px;color:var(--ink-3);margin-top:3px}
+.up{color:var(--up)} .down{color:var(--down)} .warn{color:var(--warn)}
+
+/* signals */
+.hero{border:1px solid var(--rule);background:var(--surface);margin-bottom:26px}
+.hero > h2{font-family:var(--f-body);font-weight:600;font-size:14px;margin:0;padding:13px 17px;border-bottom:1px solid var(--rule);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.hero > h2 .hint{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.06em;color:var(--ink-3);font-weight:400}
+.calls{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:1px;background:var(--rule)}
+.call{background:var(--surface);padding:17px 19px}
+.call .top{display:flex;align-items:center;gap:10px;margin-bottom:7px;flex-wrap:wrap}
+.call .verb{font-family:var(--f-body);font-weight:600;font-size:12px;letter-spacing:.06em;text-transform:uppercase;padding:3px 10px;border-radius:3px;color:#fff}
+.call .verb.buy{background:var(--up)}
+.call .verb.sell{background:var(--down)}
+.call .sym{font-family:var(--f-mono);font-size:16px;font-weight:600;color:var(--ink)}
+.call .nm{font-size:13px;color:var(--ink-3)}
+.call .why{font-size:13.6px;color:var(--ink-2);line-height:1.5;margin:0 0 12px;max-width:none}
+.call .nums{display:flex;gap:18px;flex-wrap:wrap;font-family:var(--f-mono);font-size:11.5px;color:var(--ink-3);margin-bottom:12px}
+.call .nums b{display:block;font-size:15px;color:var(--ink);font-weight:500;margin-top:2px}
+.quiet{padding:26px 19px;text-align:center}
+.quiet .big{font-family:var(--f-display);font-size:23px;color:var(--ink);margin-bottom:8px}
+.quiet p{font-size:14px;color:var(--ink-3);margin:0 auto;max-width:56ch}
+.collecting{padding:19px}
+.collecting .lbl{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);margin-bottom:9px}
+.prog{height:9px;background:var(--surface-2);position:relative;overflow:hidden;margin-bottom:11px}
+.prog i{position:absolute;inset:0 auto 0 0;background:var(--accent);width:0;transition:width .4s ease}
+.collecting p{font-size:13.6px;color:var(--ink-2);margin:0;max-width:66ch}
+
+/* panels */
+.panel{border:1px solid var(--rule);background:var(--surface);margin-bottom:26px}
+.panel > h2{font-family:var(--f-body);font-weight:600;font-size:14px;letter-spacing:-.003em;margin:0;padding:13px 17px;border-bottom:1px solid var(--rule);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.panel > h2 .hint{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.06em;color:var(--ink-3);font-weight:400;text-transform:none}
+.panel .body{padding:15px 17px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:26px}
+/* Grid items default to min-width:auto, which means a wide table inside one
+   can push the whole page sideways instead of scrolling inside its own box.
+   On a phone that turns into a page you can swipe off the edge of. */
+.grid2>*{min-width:0}
+@media (max-width:860px){.grid2{grid-template-columns:1fr;gap:0}}
+
+/* tables */
+.scroll{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;font-size:13.6px;min-width:520px}
+th{font-family:var(--f-mono);font-weight:500;font-size:9.8px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);text-align:right;padding:9px 12px;border-bottom:1px solid var(--rule-2);white-space:nowrap}
+th:first-child{text-align:left}
+td{padding:9px 12px;border-bottom:1px solid var(--rule);text-align:right;color:var(--ink-2);white-space:nowrap}
+td:first-child{text-align:left;color:var(--ink);font-weight:500}
+tbody tr:last-child td{border-bottom:none}
+tbody tr.grouphead td{background:var(--surface-2);font-family:var(--f-mono);font-size:9.8px;
+  letter-spacing:.11em;text-transform:uppercase;color:var(--ink-3);padding:7px 12px;
+  text-align:left;font-weight:500;border-bottom:1px solid var(--rule-2)}
+tbody tr.grouphead td span{opacity:.6;margin-left:4px}
+tbody tr.clickable{cursor:pointer}
+tbody tr.clickable:hover{background:var(--surface-2)}
+tbody tr.selected{background:var(--accent-soft)}
+
+.pill{display:inline-block;font-family:var(--f-mono);font-size:9.5px;letter-spacing:.07em;text-transform:uppercase;padding:2px 6px;border-radius:2px;font-weight:500}
+.pill.buy{background:var(--up-soft);color:var(--up)}
+.pill.sell{background:var(--down-soft);color:var(--down)}
+.pill.tight{background:var(--up-soft);color:var(--up)}
+.pill.mid{background:var(--warn-soft);color:var(--warn)}
+.pill.wide{background:var(--down-soft);color:var(--down)}
+.pill.rule{background:var(--surface-2);color:var(--ink-3)}
+
+/* trade panel */
+.trade{border-top:1px solid var(--rule-2);background:var(--surface-2);padding:15px 17px;display:none}
+.trade.on{display:block}
+.trade .row{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-family:var(--f-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
+.inputbox{display:flex;align-items:center;border:1px solid var(--rule-2);background:var(--paper)}
+.inputbox span{font-family:var(--f-mono);color:var(--ink-3);padding-left:10px;font-size:14px}
+.inputbox input{font-family:var(--f-mono);font-variant-numeric:tabular-nums;font-size:15px;border:0;background:transparent;color:var(--ink);padding:8px 10px 8px 4px;width:8ch}
+.inputbox input:focus{outline:none}
+.inputbox:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+button.act{font-family:var(--f-body);font-weight:600;font-size:13.5px;border:1px solid transparent;padding:9px 20px;border-radius:3px;cursor:pointer}
+button.act.buy{background:var(--up);color:#fff}
+button.act.sell{background:var(--down);color:#fff}
+button.act:hover{filter:brightness(1.08)}
+button.act:disabled{opacity:.45;cursor:not-allowed}
+button.ghost{font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;background:none;border:1px solid var(--rule-2);color:var(--ink-3);padding:6px 11px;border-radius:2px;cursor:pointer}
+button.ghost:hover{border-color:var(--accent);color:var(--accent)}
+.trade .cost{font-size:12.6px;color:var(--ink-3);margin-top:11px;max-width:62ch}
+.msg{margin-top:12px;font-size:13.4px;padding:9px 13px;border-radius:3px;display:none}
+.msg.on{display:block}
+.msg.ok{background:var(--up-soft);color:var(--up)}
+.msg.err{background:var(--down-soft);color:var(--down)}
+
+.empty{color:var(--ink-3);font-size:13.6px;padding:6px 0}
+.note{font-size:12.8px;color:var(--ink-3);padding:11px 17px;border-top:1px solid var(--rule);max-width:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* phones: tighten everything so tables need less sideways scrolling, and
+   make sure nothing can widen the page itself */
+@media (max-width:600px){
+  html,body{overflow-x:hidden}
+  .wrap{padding:0 14px 60px}
+  h1{font-size:25px}
+  header{padding:22px 0 14px}
+  .status{text-align:left}
+  .stats{grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}
+  .stat{padding:12px 13px}
+  .stat .v{font-size:20px}
+  table{min-width:440px;font-size:12.8px}
+  /* A shadow on whichever edge still has hidden columns, so it's obvious the
+     table swipes sideways. The "local" layers ride with the content and cover
+     the shadow once you reach that end. */
+  .scroll{
+    background:
+      linear-gradient(to right,var(--surface) 40%,transparent) left/26px 100% no-repeat local,
+      linear-gradient(to left,var(--surface) 40%,transparent) right/26px 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%,var(--rule-2),transparent) left/11px 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%,var(--rule-2),transparent) right/11px 100% no-repeat scroll;
+  }
+  th,td{padding:8px 9px}
+  th{font-size:9.2px;letter-spacing:.07em}
+  .panel>h2,.hero>h2{padding:11px 13px;font-size:13.4px}
+  .panel .body,.call,.collecting{padding:14px 13px}
+  .note,.trade{padding-left:13px;padding-right:13px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div>
+    <h1>Trading Dashboard<span class="badge">Paper money</span></h1>
+  </div>
+  <div class="status">
+    <div id="conn"><span class="dot"></span>connecting…</div>
+    <div id="updated">—</div>
+  </div>
+</header>
+
+<div class="stats">
+  <div class="stat"><div class="k">Portfolio</div><div class="v" id="s-equity">—</div><div class="s" id="s-equity-sub">pretend money</div></div>
+  <div class="stat"><div class="k">Profit / loss</div><div class="v" id="s-pnl">—</div><div class="s" id="s-pnl-sub">against £1,000 start</div></div>
+  <div class="stat"><div class="k">Trades</div><div class="v" id="s-trades">—</div><div class="s" id="s-fees">—</div></div>
+  <div class="stat"><div class="k">Taxable gain</div><div class="v" id="s-tax">—</div><div class="s">HMRC basis</div></div>
+  <div class="stat"><div class="k">Watching</div><div class="v" id="s-pairs">—</div><div class="s" id="s-pairs-sub">in sterling</div></div>
+</div>
+
+<div class="hero">
+  <h2>What to do <span class="hint" id="sig-hint">checking…</span></h2>
+  <div id="signals"><div class="quiet"><div class="big">Loading…</div></div></div>
+</div>
+
+<div class="panel">
+  <h2>Market <span class="hint">click a pair to trade · refreshes every 5s</span></h2>
+  <div class="scroll">
+    <table>
+      <thead><tr>
+        <th>Pair</th><th style="text-align:left">Type</th><th>Bid</th><th>Ask</th><th>Spread</th>
+        <th>Round trip</th><th>Edge needed</th><th>24h</th>
+      </tr></thead>
+      <tbody id="market"><tr><td colspan="8" class="empty">Loading…</td></tr></tbody>
+    </table>
+  </div>
+  <div class="trade" id="trade">
+    <div class="row">
+      <div class="field">
+        <label for="amount">Amount to trade — <span id="t-pair" class="mono">—</span></label>
+        <div class="inputbox"><span>£</span><input id="amount" type="number" min="1" step="10" value="100" inputmode="decimal"></div>
+      </div>
+      <button class="act buy" id="btn-buy">Buy</button>
+      <button class="act sell" id="btn-sell">Sell</button>
+      <button class="ghost" id="btn-close">Close</button>
+    </div>
+    <div class="cost" id="t-cost"></div>
+    <div class="msg" id="t-msg"></div>
+  </div>
+  <div class="note">
+    <strong>Edge needed</strong> is what a signal must beat on every round trip to be worth
+    trading: twice the round-trip cost, because published edges decay roughly 58% once
+    everyone else finds them too. Anything you can't reliably beat, you shouldn't trade.
+  </div>
+</div>
+
+<div class="grid2">
+  <div class="panel">
+    <h2>Holdings</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Asset</th><th>Quantity</th><th>Price</th><th>Value</th></tr></thead>
+        <tbody id="holdings"><tr><td colspan="4" class="empty">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Section 104 pools <span class="hint">what you hold, at HMRC cost</span></h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Asset</th><th>Quantity</th><th>Pooled cost</th><th>Average</th></tr></thead>
+        <tbody id="pools"><tr><td colspan="4" class="empty">No pools yet.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>Disposals <span class="hint">how HMRC matches each sale — not how your broker reports it</span></h2>
+  <div class="scroll">
+    <table>
+      <thead><tr>
+        <th>Date</th><th>Asset</th><th>Quantity</th><th>Proceeds</th>
+        <th>Cost</th><th>Gain</th><th style="text-align:left">Matched under</th>
+      </tr></thead>
+      <tbody id="disposals"><tr><td colspan="7" class="empty">No disposals yet. Sell something.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>Recent fills</h2>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>When</th><th>Side</th><th>Pair</th><th>Quantity</th><th>Price</th><th>Fee</th></tr></thead>
+      <tbody id="fills"><tr><td colspan="6" class="empty">No trades yet.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="panel" id="spreads-panel" style="display:none">
+  <h2>
+    <span>Measured spreads <span class="hint" id="spread-span"></span></span>
+    <button type="button" class="ghost" id="spread-toggle" aria-expanded="false">Show all</button>
+  </h2>
+  <div class="note" style="border-top:none">
+    Crypto only — these are real two-sided quotes from Revolut X. Shares and ETFs come from
+    a last-traded price with an assumed spread, so there is nothing honest to measure for
+    them yet. Read the <strong>p90</strong>, not the median: spreads widen when markets
+    move, which is exactly when a strategy wants to trade.
+  </div>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Pair</th><th>Samples</th><th>Median</th><th>p90</th><th>Worst</th></tr></thead>
+      <tbody id="spreads"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>Reset</h2>
+  <div class="body">
+    <div class="row" style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap">
+      <div class="field">
+        <label for="reset-balance">Start again with</label>
+        <div class="inputbox"><span>£</span><input id="reset-balance" type="number" min="10" step="100" value="1000"></div>
+      </div>
+      <button class="ghost" id="btn-reset" style="padding:9px 16px">Clear everything and restart</button>
+    </div>
+    <p style="font-size:13px;color:var(--ink-3);margin:12px 0 0;max-width:62ch">
+      Wipes the paper portfolio and all its history. Your real Revolut account is untouched —
+      this dashboard has no way to reach it.
+    </p>
+  </div>
+</div>
+
+</div>
+
+<script>
+(function(){
+  var START = 1000;
+  var selected = null;
+  var lastMarket = {};
+  var lastClasses = {};
+
+  function $(id){ return document.getElementById(id); }
+  function money(n){
+    if (n === null || n === undefined) return "—";
+    var sign = n < 0 ? "-" : "";
+    return sign + "£" + Math.abs(n).toLocaleString("en-GB",
+      {minimumFractionDigits:2, maximumFractionDigits:2});
+  }
+  function bps(n){ return n === null || n === undefined ? "—" : n.toFixed(1) + "bp"; }
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+
+  function spreadPill(v){
+    var cls = v < 10 ? "tight" : v < 40 ? "mid" : "wide";
+    return '<span class="pill ' + cls + '">' + bps(v) + "</span>";
+  }
+
+  function get(path){
+    return fetch(path, {cache:"no-store"}).then(function(r){
+      return r.json().then(function(j){
+        if (!r.ok) throw new Error(j.error || ("HTTP " + r.status));
+        return j;
+      });
+    });
+  }
+  function post(path, body){
+    return fetch(path, {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify(body)
+    }).then(function(r){ return r.json(); });
+  }
+
+  function connected(ok, detail){
+    var el = $("conn");
+    el.innerHTML = '<span class="dot' + (ok ? "" : " bad") + '"></span>' +
+      (ok ? "live" : esc(detail || "disconnected"));
+  }
+
+  // ---- market -----------------------------------------------------------
+
+  var CLASS_LABEL = {
+    uk_main:"UK share", uk_etf:"UK ETF", uk_growth:"AIM",
+    uk_new:"New UK listing", us_equity:"US share", us_etf:"US ETF",
+    crypto:"Crypto"
+  };
+
+  function renderSignals(d){
+    var v = d.verdicts || [];
+    var s = d.summary || {};
+    var calls = v.filter(function(x){ return x.action === "BUY" || x.action === "SELL"; });
+    var box = $("signals");
+
+    $("sig-hint").textContent =
+      s.assessed ? (s.assessed + " watched · " + s.momentum_days + "-day momentum")
+                 : "nothing watched yet";
+
+    if (calls.length){
+      box.innerHTML = '<div class="calls">' + calls.map(function(c){
+        var verb = c.action.toLowerCase();
+        return '<div class="call">' +
+          '<div class="top"><span class="verb ' + verb + '">' + c.action + "</span>" +
+          '<span class="sym">' + esc(c.pair) + "</span>" +
+          '<span class="nm">' + esc(c.name || "") + "</span></div>" +
+          '<p class="why">' + esc(c.reason) + "</p>" +
+          '<div class="nums">' +
+            "<span>Cost to trade<b>" + bps(c.cost_bps) + "</b></span>" +
+            "<span>Must beat<b>" + bps(c.hurdle_bps) + "</b></span>" +
+            "<span>It moved<b>" + (c.signals[0] ? bps(Math.abs(c.signals[0].magnitude_bps)) : "—") + "</b></span>" +
+          "</div>" +
+          '<button class="ghost" data-jump="' + esc(c.pair) + '">Trade this on paper</button>' +
+          "</div>";
+      }).join("") + "</div>";
+
+      Array.prototype.forEach.call(box.querySelectorAll("[data-jump]"), function(b){
+        b.addEventListener("click", function(){
+          select(b.dataset.jump);
+          document.getElementById("trade").scrollIntoView(
+            {behavior:"smooth", block:"center"});
+        });
+      });
+      return;
+    }
+
+    if (s.collecting && s.collecting >= s.assessed){
+      var pct = Math.min(100, (s.history_days || 0) / (s.min_days || 14) * 100);
+      box.innerHTML =
+        '<div class="collecting">' +
+        '<div class="lbl">Collecting price history — ' +
+          (s.history_days || 0).toFixed(1) + " of " + (s.min_days || 14) + " days</div>" +
+        '<div class="prog"><i style="width:' + pct.toFixed(1) + '%"></i></div>' +
+        "<p><strong>This is normal and nothing is wrong.</strong> Signals work by " +
+        "comparing today's price with the price two to three weeks ago, and that " +
+        "history does not exist yet — it starts the first time you open this. " +
+        "Leave the dashboard running when your PC is on and it fills itself in. " +
+        (s.observations || 0).toLocaleString("en-GB") + " prices recorded so far.</p>" +
+        "</div>";
+      return;
+    }
+
+    box.innerHTML =
+      '<div class="quiet"><div class="big">Nothing worth trading right now</div>' +
+      "<p>Of " + (s.assessed || 0) + " things being watched, none has moved far " +
+      "enough over the last " + (s.momentum_days || 21) + " days to cover what it " +
+      "would cost to buy and sell it. <strong>This is the normal answer.</strong> " +
+      "An app that always found something to recommend would be guessing.</p></div>";
+  }
+
+  function renderMarket(data){
+    var rows = data.pairs || [];
+    lastMarket = {};
+    rows.forEach(function(r){ lastMarket[r.symbol] = r; });
+
+    $("s-pairs").textContent = rows.length;
+    $("s-pairs-sub").textContent = "being watched";
+    $("updated").textContent = "updated " +
+      new Date().toLocaleTimeString("en-GB");
+
+    if (!rows.length){
+      $("market").innerHTML = '<tr><td colspan="8" class="empty">No sterling pairs found.</td></tr>';
+      return;
+    }
+
+    // Group by asset class. The server sorts by cost, cheapest first, which is
+    // the right order but mixes the four kinds together so the page reads as
+    // whichever kind happens to be cheapest that day. Grouping keeps the cost
+    // ordering (both within a group and between groups) while making it plain
+    // that shares, ETFs and crypto are all being watched.
+    var groups = [], byClass = {};
+    rows.forEach(function(r){
+      if (!byClass[r.instrument_class]){
+        byClass[r.instrument_class] = { cls: r.instrument_class, rows: [] };
+        groups.push(byClass[r.instrument_class]);
+      }
+      byClass[r.instrument_class].rows.push(r);
+    });
+
+    var html = "";
+    groups.forEach(function(g){
+      html += '<tr class="grouphead"><td colspan="8">' +
+              esc(CLASS_LABEL[g.cls] || g.cls) +
+              ' <span>' + g.rows.length + '</span></td></tr>';
+      html += g.rows.map(marketRow).join("");
+    });
+    $("market").innerHTML = html;
+
+    function marketRow(r){
+      var ch = r.change_24h_pct;
+      var chCls = ch === null ? "" : ch >= 0 ? "up" : "down";
+      var chTxt = ch === null ? "—" : (ch >= 0 ? "+" : "") + ch.toFixed(2) + "%";
+      return '<tr class="clickable' + (selected === r.symbol ? " selected" : "") +
+        '" data-pair="' + esc(r.symbol) + '">' +
+        "<td>" + esc(r.symbol) + "</td>" +
+        '<td style="text-align:left;color:var(--ink-3);font-size:12.5px">' +
+          (CLASS_LABEL[r.instrument_class] || "—") +
+          (r.stale ? ' <span style="opacity:.55">·last</span>' : "") + "</td>" +
+        '<td class="n">' + r.bid.toLocaleString("en-GB",{maximumFractionDigits:4}) + "</td>" +
+        '<td class="n">' + r.ask.toLocaleString("en-GB",{maximumFractionDigits:4}) + "</td>" +
+        "<td>" + spreadPill(r.spread_bps) + "</td>" +
+        '<td class="n">' + bps(r.round_trip_bps) + "</td>" +
+        '<td class="n"><strong>' + bps(r.edge_needed_bps) + "</strong></td>" +
+        '<td class="n ' + chCls + '">' + chTxt + "</td>" +
+        "</tr>";
+    }
+
+    Array.prototype.forEach.call(
+      document.querySelectorAll("#market tr.clickable"), function(tr){
+        tr.addEventListener("click", function(){ select(tr.dataset.pair); });
+      });
+
+    if (selected) updateCostLine();
+  }
+
+  function select(pair){
+    selected = pair;
+    $("t-pair").textContent = pair;
+    $("trade").classList.add("on");
+    $("t-msg").classList.remove("on");
+    Array.prototype.forEach.call(
+      document.querySelectorAll("#market tr.clickable"), function(tr){
+        tr.classList.toggle("selected", tr.dataset.pair === pair);
+      });
+    updateCostLine();
+  }
+
+  function updateCostLine(){
+    var r = lastMarket[selected];
+    var amt = parseFloat($("amount").value);
+    if (!r || !(amt > 0)) { $("t-cost").textContent = ""; return; }
+    var cost = amt * r.round_trip_bps / 10000;
+    $("t-cost").innerHTML =
+      "A round trip of " + money(amt) + " in " + esc(selected) + " costs about <strong>" +
+      money(cost) + "</strong> (" + bps(r.round_trip_bps) + "). To be worth doing, the move " +
+      "you are betting on has to be bigger than <strong>" + bps(r.edge_needed_bps) +
+      "</strong> — about " + money(amt * r.edge_needed_bps / 10000) + " on this size.";
+  }
+
+  // ---- portfolio --------------------------------------------------------
+
+  function renderPortfolio(p){
+    $("s-equity").textContent = money(p.equity);
+    var pnl = p.equity - START;
+    var el = $("s-pnl");
+    el.textContent = (pnl >= 0 ? "+" : "\u2212") + money(Math.abs(pnl));
+    el.className = "v " + (pnl > 0 ? "up" : pnl < 0 ? "down" : "");
+    $("s-pnl-sub").textContent = (pnl / START * 100).toFixed(2) + "% of a £1,000 start";
+    $("s-trades").textContent = p.trade_count;
+    $("s-fees").textContent = money(p.total_fees) + " in fees";
+
+    $("holdings").innerHTML = (p.holdings || []).length
+      ? p.holdings.map(function(h){
+          return "<tr><td>" + esc(h.currency) + "</td>" +
+            '<td class="n">' + h.quantity.toLocaleString("en-GB",{maximumFractionDigits:8}) + "</td>" +
+            '<td class="n">' + (h.price === null ? "—" : h.price.toLocaleString("en-GB",{maximumFractionDigits:2})) + "</td>" +
+            '<td class="n">' + money(h.value) + "</td></tr>";
+        }).join("")
+      : '<tr><td colspan="4" class="empty">Nothing held.</td></tr>';
+
+    $("fills").innerHTML = (p.fills || []).length
+      ? p.fills.map(function(f){
+          var side = f.side === "BUY" ? "buy" : "sell";
+          return "<tr><td>" + esc(f.timestamp.slice(0,16).replace("T"," ")) + "</td>" +
+            '<td><span class="pill ' + side + '">' + esc(f.side) + "</span></td>" +
+            "<td>" + esc(f.pair) + "</td>" +
+            '<td class="n">' + parseFloat(f.quantity).toLocaleString("en-GB",{maximumFractionDigits:8}) + "</td>" +
+            '<td class="n">' + parseFloat(f.price).toLocaleString("en-GB",{maximumFractionDigits:2}) + "</td>" +
+            '<td class="n">' + money(parseFloat(f.fee)) + "</td></tr>";
+        }).join("")
+      : '<tr><td colspan="6" class="empty">No trades yet.</td></tr>';
+  }
+
+  function renderTax(t){
+    var el = $("s-tax");
+    el.textContent = money(t.gain);
+    el.className = "v " + (t.gain > 0 ? "up" : t.gain < 0 ? "down" : "");
+
+    $("pools").innerHTML = (t.pools || []).length
+      ? t.pools.map(function(p){
+          return "<tr><td>" + esc(p.asset) + "</td>" +
+            '<td class="n">' + p.quantity.toLocaleString("en-GB",{maximumFractionDigits:8}) + "</td>" +
+            '<td class="n">' + money(p.cost) + "</td>" +
+            '<td class="n">' + money(p.average) + "</td></tr>";
+        }).join("")
+      : '<tr><td colspan="4" class="empty">No pools yet.</td></tr>';
+
+    $("disposals").innerHTML = (t.disposals || []).length
+      ? t.disposals.map(function(d){
+          return "<tr><td>" + esc(d.date) + "</td><td>" + esc(d.asset) + "</td>" +
+            '<td class="n">' + d.quantity.toLocaleString("en-GB",{maximumFractionDigits:8}) + "</td>" +
+            '<td class="n">' + money(d.proceeds) + "</td>" +
+            '<td class="n">' + money(d.cost) + "</td>" +
+            '<td class="n ' + (d.gain >= 0 ? "up" : "down") + '">' + money(d.gain) + "</td>" +
+            '<td style="text-align:left">' + d.rules.map(function(r){
+              return '<span class="pill rule">' + esc(r) + "</span>"; }).join(" ") +
+            "</td></tr>";
+        }).join("")
+      : '<tr><td colspan="7" class="empty">No disposals yet. Sell something.</td></tr>';
+  }
+
+  // Revolut X quotes 60-odd sterling pairs, and listing them all buried the rest
+  // of the page under a wall of crypto — which made an app watching shares, ETFs
+  // and crypto look like a crypto app. Show the tightest few; the rest on request.
+  var SPREAD_PREVIEW = 8, spreadsAll = false, lastSpreads = null;
+
+  function renderSpreads(s){
+    if (s) lastSpreads = s;
+    s = lastSpreads;
+    if (!s || !s.available) return;
+
+    $("spreads-panel").style.display = "";
+    $("spread-span").textContent =
+      s.observations.toLocaleString("en-GB") + " samples over " + s.span;
+
+    var shown = spreadsAll ? s.rows : s.rows.slice(0, SPREAD_PREVIEW);
+    var hidden = s.rows.length - shown.length;
+
+    $("spreads").innerHTML = shown.map(function(r){
+      return "<tr><td>" + esc(r.symbol) + "</td>" +
+        '<td class="n">' + r.n + "</td>" +
+        '<td class="n">' + bps(r.median) + "</td>" +
+        "<td>" + spreadPill(r.p90) + "</td>" +
+        '<td class="n">' + bps(r.worst) + "</td></tr>";
+    }).join("") + (hidden > 0
+      ? '<tr><td colspan="5" class="empty">' + hidden +
+        ' wider pairs hidden — none of them worth trading at these spreads.</td></tr>'
+      : "");
+
+    var btn = $("spread-toggle");
+    btn.textContent = spreadsAll ? "Show tightest" : "Show all " + s.rows.length;
+    btn.setAttribute("aria-expanded", spreadsAll ? "true" : "false");
+  }
+
+  $("spread-toggle").addEventListener("click", function(){
+    spreadsAll = !spreadsAll;
+    renderSpreads(null);
+  });
+
+  // ---- actions ----------------------------------------------------------
+
+  function trade(side){
+    if (!selected) return;
+    var amt = parseFloat($("amount").value);
+    var msg = $("t-msg");
+    if (!(amt > 0)){
+      msg.className = "msg on err"; msg.textContent = "Enter an amount.";
+      return;
+    }
+    $("btn-buy").disabled = $("btn-sell").disabled = true;
+    post("/api/trade", {pair:selected, side:side, notional:amt})
+      .then(function(r){
+        if (r.ok){
+          msg.className = "msg on ok";
+          msg.textContent = r.side + " " + r.quantity + " " + r.pair +
+            " at " + r.price.toLocaleString("en-GB",{maximumFractionDigits:2}) +
+            " — fee " + money(r.fee);
+          refreshPortfolio();
+        } else {
+          msg.className = "msg on err";
+          msg.textContent = r.error || "Trade failed.";
+        }
+      })
+      .catch(function(e){
+        msg.className = "msg on err"; msg.textContent = e.message;
+      })
+      .then(function(){
+        $("btn-buy").disabled = $("btn-sell").disabled = false;
+      });
+  }
+
+  $("btn-buy").addEventListener("click", function(){ trade("BUY"); });
+  $("btn-sell").addEventListener("click", function(){ trade("SELL"); });
+  $("btn-close").addEventListener("click", function(){
+    $("trade").classList.remove("on"); selected = null;
+    Array.prototype.forEach.call(
+      document.querySelectorAll("#market tr.clickable"), function(tr){
+        tr.classList.remove("selected"); });
+  });
+  $("amount").addEventListener("input", updateCostLine);
+
+  $("btn-reset").addEventListener("click", function(){
+    var bal = parseFloat($("reset-balance").value) || 1000;
+    post("/api/reset", {balance: bal}).then(function(){
+      START = bal;
+      $("s-pnl-sub").textContent = "against " + money(bal) + " start";
+      refreshPortfolio();
+    });
+  });
+
+  // ---- polling ----------------------------------------------------------
+
+  function refreshMarket(){
+    get("/api/market")
+      .then(function(d){ connected(true); renderMarket(d); })
+      .catch(function(e){ connected(false, e.message); });
+  }
+  function refreshPortfolio(){
+    get("/api/portfolio").then(renderPortfolio).catch(function(){});
+    get("/api/tax").then(renderTax).catch(function(){});
+  }
+  function refreshSpreads(){
+    get("/api/spreads").then(renderSpreads).catch(function(){});
+  }
+  function refreshSignals(){
+    get("/api/signals").then(function(d){
+      (d.verdicts || []).forEach(function(v){
+        lastClasses[v.pair] = v.instrument_class;
+      });
+      renderSignals(d);
+    }).catch(function(){});
+  }
+
+  refreshSignals(); refreshMarket(); refreshPortfolio(); refreshSpreads();
+  setInterval(refreshMarket, 5000);
+  setInterval(refreshSignals, 30000);
+  setInterval(refreshPortfolio, 15000);
+  setInterval(refreshSpreads, 60000);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+# Runtime
+cryptography>=42.0        # Ed25519 signing for Revolut X requests
+yfinance==1.8.0           # share and ETF prices. Pinned, not ranged: this is
+                          # an unofficial bridge to Yahoo's internal endpoints
+                          # and it chases their changes, so an unpinned
+                          # upgrade can break price recording without warning.
+
+# Development
+pytest>=8.0
