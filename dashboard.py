@@ -24,11 +24,13 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import hmac
 import json
 import os
 import sys
 import threading
+import time
 import traceback
 import webbrowser
 from datetime import datetime, timedelta, timezone
@@ -63,6 +65,61 @@ PAGE = ROOT / "dashboard.html"
 
 FEE_BPS = D("18")       # 0.09% taker, both sides
 SLIPPAGE_BPS = D("4")   # the model's 2bp each way
+
+
+#: The sign-in page. Deliberately self-contained -- no external fonts, no
+#: scripts, nothing that can fail to load and leave you staring at a box that
+#: won't submit. `autocomplete="current-password"` so password managers and
+#: iOS offer to fill and save it, which the browser's own dialog never did.
+LOGIN_HTML = """<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0E1216">
+<title>Sign in — Trading Dashboard</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;
+  justify-content:center;padding:24px;background:#F1F3F5;color:#131820;
+  font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,sans-serif}
+@media (prefers-color-scheme:dark){
+  body{background:#0E1216;color:#DFE5EA}
+  .card{background:#161C22;border-color:#2A333C}
+  input{background:#0E1216;color:#DFE5EA;border-color:#3A454F}
+  .hint{color:#8493A1}
+}
+.card{width:100%;max-width:380px;background:#FBFCFD;border:1px solid #D4DBE1;
+  border-radius:10px;padding:28px 26px}
+h1{font-size:20px;margin:0 0 4px;letter-spacing:-.01em}
+.sub{font-size:13.5px;color:#697787;margin:0 0 22px}
+label{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;
+  color:#697787;margin-bottom:7px}
+input{width:100%;font-size:17px;padding:12px 13px;border:1px solid #BFC9D2;
+  border-radius:6px;background:#fff}
+input:focus{outline:2px solid #1D5C6B;outline-offset:1px;border-color:#1D5C6B}
+button{width:100%;margin-top:14px;font-size:16px;font-weight:600;padding:12px;
+  border:0;border-radius:6px;background:#1D5C6B;color:#fff;cursor:pointer}
+button:hover{filter:brightness(1.1)}
+.err{margin:0 0 18px;padding:11px 13px;border-radius:6px;background:#F3E1DF;
+  color:#A8322C;font-size:14px}
+@media (prefers-color-scheme:dark){.err{background:#3A1F1D;color:#E0766F}}
+.hint{margin:0 0 18px;font-size:13.5px;color:#697787}
+.foot{margin:18px 0 0;font-size:12.5px;color:#8493A1;text-align:center}
+</style></head>
+<body>
+  <form class="card" method="post" action="/login">
+    <h1>Trading Dashboard</h1>
+    <p class="sub">Paper money only</p>
+    <!--NOTE-->
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password"
+           autocomplete="current-password" autofocus
+           autocapitalize="off" autocorrect="off" spellcheck="false">
+    <button type="submit">Sign in</button>
+    <p class="foot">Stays signed in on this device for 90 days.</p>
+  </form>
+</body></html>
+"""
 
 
 # ---------------------------------------------------------------------------
@@ -696,37 +753,93 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     # -- authentication -------------------------------------------------
+    #
+    # A login PAGE with a session cookie, not HTTP Basic.
+    #
+    # Basic auth was the first attempt and it was the wrong choice for
+    # something opened on a phone. The browser's own grey password box gives
+    # no error when the password is wrong -- it just re-prompts or shows the
+    # bare 401 body -- it caches a rejection for the whole origin so later
+    # correct attempts are refused without even asking, it fights password
+    # managers, and there is no way to log out. Hours were lost to a login
+    # that was working perfectly and simply could not say so.
+    #
+    # This version: a real page, a real error message, and a signed cookie so
+    # it asks once. Basic auth is still ACCEPTED (not offered) because curl
+    # and scripted checks are much easier with it, and it costs nothing.
+
+    #: How long a session lasts. Long, because this is a single-user private
+    #: dashboard and being logged out on a phone is the thing we're fixing.
+    SESSION_DAYS = 90
+    COOKIE = "dash_session"
+
+    def _session_secret(self) -> bytes:
+        """Key for signing cookies, derived from the password.
+
+        Derived rather than random so it survives a restart -- a random
+        per-process key would log you out every deploy. Changing the password
+        changes the key, which invalidates every existing session. That is
+        the behaviour you want from a password change.
+        """
+        return hashlib.sha256(
+            b"dashboard-session-v1:" + (self.password or "").encode("utf-8")
+        ).digest()
+
+    def _make_cookie(self) -> str:
+        expires = int(time.time()) + self.SESSION_DAYS * 86400
+        payload = str(expires).encode()
+        sig = hmac.new(self._session_secret(), payload, hashlib.sha256).hexdigest()
+        return f"{expires}.{sig}"
+
+    def _cookie_valid(self, value: str) -> bool:
+        expires, _, sig = value.partition(".")
+        if not expires.isdigit() or not sig:
+            return False
+        expected = hmac.new(
+            self._session_secret(), expires.encode(), hashlib.sha256
+        ).hexdigest()
+        if not hmac.compare_digest(sig, expected):
+            return False
+        return int(expires) > time.time()
 
     def _authorised(self) -> bool:
-        """HTTP Basic, compared in constant time.
-
-        Basic auth rather than a login form and session cookie, deliberately:
-        no session store, no cookie expiry bugs, no CSRF surface on a login
-        endpoint, and the browser remembers it so the phone asks once. It is
-        only safe because the host terminates HTTPS -- over plain HTTP the
-        password travels in every request, which is exactly why
-        `require_password()` refuses to run publicly without TLS in front.
-        """
         if self.password is None:
             return True
-        header = self.headers.get("Authorization", "")
-        if not header.startswith("Basic "):
-            return False
-        try:
-            raw = base64.b64decode(header[6:], validate=True).decode("utf-8")
-        except (ValueError, UnicodeDecodeError):
-            return False
-        _, _, supplied = raw.partition(":")
-        # compare_digest, not ==, so a wrong password can't be guessed one
-        # character at a time by timing the reply.
-        return hmac.compare_digest(supplied, self.password)
 
-    def _challenge(self) -> None:
-        body = b"Not authorised."
-        self.send_response(401)
-        self.send_header("WWW-Authenticate", 'Basic realm="Trading Dashboard"')
-        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        # A valid session cookie.
+        raw = self.headers.get("Cookie", "")
+        for part in raw.split(";"):
+            name, _, value = part.strip().partition("=")
+            if name == self.COOKIE and value and self._cookie_valid(value):
+                return True
+
+        # Or HTTP Basic, still accepted for scripts and curl.
+        header = self.headers.get("Authorization", "")
+        if header.startswith("Basic "):
+            try:
+                decoded = base64.b64decode(header[6:], validate=True).decode(
+                    "utf-8", errors="replace"
+                )
+            except ValueError:
+                return False
+            _, _, supplied = decoded.partition(":")
+            # compare_digest, not ==, so a wrong password can't be guessed
+            # one character at a time by timing the reply.
+            return hmac.compare_digest(supplied, self.password)
+
+        return False
+
+    def _login_page(self, error: str = "") -> None:
+        note = (
+            f'<p class="err">{error}</p>' if error else
+            '<p class="hint">This dashboard is private. It shows paper-money '
+            'positions only.</p>'
+        )
+        body = LOGIN_HTML.replace("<!--NOTE-->", note).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
 
@@ -734,11 +847,12 @@ class Handler(BaseHTTPRequestHandler):
     # the only entry points the HTTP server knows about, so every route --
     # including any added later -- is behind the check by construction.
     def do_GET(self) -> None:
+        path = urlparse(self.path).path
+
         # The host's health check runs unauthenticated. If it got a 401 it
         # would read the service as unhealthy and restart it forever, so this
-        # one path is open -- and it deliberately returns nothing but "ok",
-        # no balances, no prices, no version, nothing worth finding.
-        if urlparse(self.path).path == "/healthz":
+        # one path is open -- and it deliberately returns nothing but "ok".
+        if path == "/healthz":
             body = b"ok"
             self.send_response(200)
             self.send_header("Content-Type", "text/plain; charset=utf-8")
@@ -746,13 +860,64 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+
+        if path == "/logout":
+            self.send_response(303)
+            self.send_header("Location", "/login")
+            self.send_header(
+                "Set-Cookie",
+                f"{self.COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax",
+            )
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+
+        if path == "/login":
+            if self._authorised():
+                return self._redirect("/")
+            return self._login_page()
+
         if not self._authorised():
-            return self._challenge()
+            # A page gets sent to the login screen; an API call gets a 401,
+            # because redirecting fetch() to HTML would just confuse it.
+            if path.startswith("/api/"):
+                return self._send({"error": "not signed in"}, 401)
+            return self._redirect("/login")
         self._do_GET()
 
+    def _redirect(self, where: str, cookie: str | None = None) -> None:
+        self.send_response(303)
+        self.send_header("Location", where)
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def do_POST(self) -> None:
+        path = urlparse(self.path).path
+
+        if path == "/login":
+            length = int(self.headers.get("Content-Length", 0) or 0)
+            raw = self.rfile.read(min(length, 4096)).decode(
+                "utf-8", errors="replace"
+            )
+            supplied = parse_qs(raw).get("password", [""])[0]
+            if self.password and hmac.compare_digest(supplied, self.password):
+                secure = "" if self.headers.get("Host", "").startswith(
+                    ("localhost", "127.0.0.1")) else " Secure;"
+                return self._redirect(
+                    "/",
+                    f"{self.COOKIE}={self._make_cookie()}; Path=/; "
+                    f"Max-Age={self.SESSION_DAYS * 86400}; HttpOnly;"
+                    f"{secure} SameSite=Lax",
+                )
+            # Deliberately slow, and deliberately explicit. The whole point
+            # of this rewrite is that a wrong password SAYS SO.
+            time.sleep(0.5)
+            return self._login_page("That password isn't right. Try again.")
+
         if not self._authorised():
-            return self._challenge()
+            return self._send({"error": "not signed in"}, 401)
         self._do_POST()
 
     def _send(self, payload: dict, status: int = 200) -> None:
@@ -919,7 +1084,10 @@ def main() -> int:
     # property: it makes "accidentally published an open dashboard holding
     # my positions" impossible rather than merely unlikely.
     hosted = bool(os.environ.get("PORT"))
-    password = os.environ.get("DASHBOARD_PASSWORD") or None
+    # .strip() because a password typed into a hosting provider's web form
+    # very easily picks up a trailing space or newline, and the resulting
+    # "wrong password" is impossible to see.
+    password = (os.environ.get("DASHBOARD_PASSWORD") or "").strip() or None
 
     if hosted and not password:
         print("\n  REFUSING TO START.\n")
@@ -976,8 +1144,13 @@ def main() -> int:
     print("  TRADING DASHBOARD")
     print("=" * 66)
     counts = universe.classes()
-    print(f"\n  On this computer:   {url}")
-    if args.network:
+    if hosted:
+        print(f"\n  Hosted mode: listening on port {args.port}.")
+        print(f"  Open the public URL your host shows and sign in with the")
+        print(f"  password in DASHBOARD_PASSWORD.")
+    else:
+        print(f"\n  On this computer:   {url}")
+    if args.network and not hosted:
         if tailnet_url:
             print(f"  On your phone:      {tailnet_url}")
             if wifi_url:
